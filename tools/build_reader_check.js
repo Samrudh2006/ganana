@@ -144,17 +144,35 @@ sandbox.addEventListener = (k, fn) => (listeners[k] = listeners[k] || []).push(f
 sandbox.removeEventListener = () => {};
 sandbox.dispatchEvent = () => true;
 sandbox.getComputedStyle = () => makeEl("style");
+// A page that lays out on boot reads these; a stub without them throws before rendering, which
+// reads as a page defect when it is a missing stub.
+sandbox.scrollTo = () => {};
+sandbox.innerWidth = 1280;
+sandbox.innerHeight = 900;
 
 function scriptsFor(page) {
   let html;
   try { html = fs.readFileSync(page, "utf8"); } catch (e) { return null; }
   const out = [];
-  const re = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  // Both shapes a page can carry: a src, and an inline block. The inline ones matter because a
+  // page that builds its own DOM in a <script> renders nothing when only the src files are run -
+  // kapala's console was exactly that, and a check reading its app.js alone passed on a page that
+  // showed nothing.
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let m;
   while ((m = re.exec(html))) {
-    const src = m[1];
-    if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) continue;  // not this repository
-    out.push(path.resolve(path.dirname(page), src.split("?")[0]));
+    const attrs = m[1] || "";
+    const type = /type\s*=\s*["']([^"']+)["']/i.exec(attrs);
+    if (type && !/javascript|module/i.test(type[1])) continue;   // JSON-LD and other data blocks
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs);
+    if (src) {
+      const url = src[1];
+      if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) continue;  // not this repository
+      const file = path.resolve(path.dirname(page), url.split("?")[0]);
+      if (fs.existsSync(file)) out.push({ label: url, file: file });
+    } else if (m[2].trim()) {
+      out.push({ label: "inline", code: m[2] });
+    }
   }
   return out;
 }
@@ -170,7 +188,7 @@ if (!fs.existsSync(RECORD)) {
 let scripts = scriptsFor(PAGE);
 if (scripts === null || !scripts.length) {
   const fallback = path.join(path.dirname(PAGE), "app.js");
-  scripts = fs.existsSync(fallback) ? [fallback] : [];
+  scripts = fs.existsSync(fallback) ? [{ label: "app.js", file: fallback }] : [];
 }
 if (!scripts.length) {
   console.error("NOTHING TO CHECK: " + PAGE + " loads no script of this repository, so there is nothing to render");
@@ -181,12 +199,13 @@ const sha = String(build.sha || build.commit || "");
 const short = String(build.short || sha.slice(0, 7));
 
 let thrown = null;
-for (const file of scripts) {
+for (const script of scripts) {
   // A browser runs the next script after one throws, so this does too: the rendered text then
   // shows what a reader would actually get, which is the point of reading it.
+  const code = script.code !== undefined ? script.code : fs.readFileSync(script.file, "utf8");
+  const name = script.code !== undefined ? script.label : (path.relative(ROOT, script.file) || script.file);
   try {
-    vm.runInNewContext(fs.readFileSync(file, "utf8"), sandbox,
-                       { filename: path.relative(ROOT, file) || file, timeout: 20000 });
+    vm.runInNewContext(code, sandbox, { filename: name, timeout: 20000 });
   } catch (e) { thrown = thrown || e; }
 }
 ["DOMContentLoaded", "load"].forEach((k) => (listeners[k] || []).forEach((fn) => { try { fn({}); } catch (e) { thrown = thrown || e; } }));
@@ -224,8 +243,18 @@ function judge() {
       problems.push('a field rendered "' + tok + '": ...' + text.slice(Math.max(0, i - 70), i + 70).replace(/\s+/g, " ") + "...");
     }
   });
-  if (short && !text.includes(short) && !text.toUpperCase().includes(short.toUpperCase())) {
-    problems.push("the record names commit " + short + " and the page never shows it");
+  // The record's sha appearing anywhere is not the same as a reader meeting a build line: a sha in
+  // a <meta> tag, an HTML comment or a script's source is metadata, and a page whose only build
+  // line is one of those shows nothing. beaconhunter's landing page was exactly that, and a check
+  // satisfied by any mention passed it. The line has to read as a line.
+  if (short) {
+    const asLine = new RegExp("build\\s+" + short.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+    if (!asLine.test(text)) {
+      const bare = text.includes(short) || text.toUpperCase().includes(short.toUpperCase());
+      problems.push("no rendered line says \"build " + short + "\"" +
+                    (bare ? " - the sha is on the page, but not in a build line a reader meets"
+                          : " and the page never shows it"));
+    }
   }
   if (VERBOSE) console.log("rendered: " + text.slice(0, 2000));
   if (problems.length) {
