@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ganana — a reckoning of the advisory feed</title>
+<meta name="description" content="OSV's Python export measured: what cannot be scored, what carries no fixed version, and how many records one CVE appears in.">
+<meta name="build" content="dev">
+<link rel="stylesheet" href="style.css?v=f9bd4159">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1 class="wordmark">ganana</h1>
+    <p class="sub">a reckoning of the advisory feed your scanner reads</p>
+    <nav><a href="#feed">the feed</a><a href="#dupes">the duplicates</a><a href="#scores">the scores</a><a href="#method">method</a><a href="FACTS.md">facts</a><a href="https://github.com/Samrudh2006/ganana">github</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="hero">
+  <p class="kicker">OSV · PyPI export · pinned</p>
+  <h2><span id="dup-count">…</span> of <span id="cve-count">…</span> CVEs appear in more than one advisory.</h2>
+  <p class="lede">A scanner reads this feed and reports findings. If it does not fold records by CVE, one vulnerability
+  arrives as two, three, or nine findings - the worst case here has <span id="max-adv">…</span> records for a single CVE.
+  That is <span id="extra">…</span> records beyond one per CVE, in a feed of <span id="adv-count">…</span> advisories.</p>
+  <div class="bar-stack">
+    <div class="bar"><i id="dup-bar"></i></div>
+    <div class="bar-legend"><span id="dup-share">…</span> of CVEs duplicated · <span id="mean-adv">…</span> records per duplicated CVE</div>
+  </div>
+</section>
+
+<section id="feed">
+  <h2>Three kinds of record, counted separately</h2>
+  <p class="note">The export is not one list. GHSA advisories and PYSEC advisories are vulnerability records; MAL
+  records are malicious packages, which by their nature carry no CVSS and no fixed version. A single percentage across
+  all of them would be true and useless, so nothing here is pooled.</p>
+  <div id="class-cards" class="cards"></div>
+</section>
+
+<section id="dupes">
+  <h2>Where the duplicates come from</h2>
+  <p class="note" id="mixes-note"></p>
+  <div class="tablewrap"><table id="dup-table">
+    <thead><tr><th>CVE</th><th class="num">records</th><th>advisories</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="note">Advisories per CVE, as a distribution: <span id="hist-note"></span></p>
+</section>
+
+<section id="scores">
+  <h2>What cannot be scored, and what cannot be fixed</h2>
+  <p class="note">Per class: how many records carry no CVSS at all, and how many name no fixed version anywhere in their
+  ranges. <span id="scores-note"></span></p>
+  <div class="tablewrap"><table id="score-table">
+    <thead><tr><th>class</th><th class="num">records</th><th class="num">with CVSS</th><th class="num">no CVSS</th><th class="num">no fixed version</th><th class="num">no ranges</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section id="packages">
+  <h2>The same family under several names</h2>
+  <p class="note">Packages with the most advisory records. <span id="pkg-note"></span></p>
+  <div id="pkg-rows" class="rows"></div>
+</section>
+
+<section id="method">
+  <h2>Method and source</h2>
+  <dl id="source-list"></dl>
+  <p class="note">Every figure is written by <code>tools/measure.py</code> into <code>results/measurement.json</code>, which
+  this page fetches; <code>src/engine.js</code> recomputes the same fields from the same <code>data/advisories.json</code> and
+  <code>tools/engine_check.py</code> fails the build if the two disagree. <code>tools/pin.py</code> refuses to run unless the
+  pinned zip still hashes to the value recorded here, so a number on this page is always about a named archive. FACTS.md
+  carries each figure with the command that reproduces it, and <code>tools/facts.py --check</code> fails when the two drift apart.</p>
+  <p class="note" id="build-line"></p>
+</section>
+
+<section id="notclaim">
+  <h2>What this does not claim</h2>
+  <ul class="plain">
+    <li>It does not claim OSV is wrong to carry both GHSA and PYSEC records. Two databases covering one CVE is a design choice; what it costs is a scanner that does not fold by CVE.</li>
+    <li>It does not claim a record without CVSS is unscorable in practice. It says the feed carries no score, so any score is the consumer's work.</li>
+    <li>It does not claim these counts are stable. They are counts over one pinned archive, fetched at the moment recorded in the source block; the feed changes every day.</li>
+    <li>It does not claim to cover every ecosystem. It is the Python export, 27,538 records; npm's export is five times larger and is not measured here.</li>
+  </ul>
+</section>
+
+</main>
+<footer class="wrap"><p id="foot"></p></footer>
+<script src="app.js?v=c66848d7"></script>
+</body>
+</html>

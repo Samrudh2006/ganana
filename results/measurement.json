@@ -1,0 +1,317 @@
+{
+ "catalog": {
+  "advisories": 27538,
+  "by_class": {
+   "GHSA": 7138,
+   "MAL": 12358,
+   "OSV": 12,
+   "PYSEC": 8030
+  },
+  "distinct_cves": 7077,
+  "distinct_packages": 2086,
+  "vulnerability_records": 15168
+ },
+ "classes": {
+  "GHSA": {
+   "advisories": 7138,
+   "with_cvss": 6836,
+   "with_db_severity": 7138,
+   "with_fixed": 6274,
+   "without_alias": 475,
+   "without_cvss": 302,
+   "without_fixed": 864,
+   "without_ranges": 27
+  },
+  "MAL": {
+   "advisories": 12358,
+   "with_cvss": 0,
+   "with_db_severity": 0,
+   "with_fixed": 5,
+   "without_alias": 11694,
+   "without_cvss": 12358,
+   "without_fixed": 12353,
+   "without_ranges": 5943
+  },
+  "OSV": {
+   "advisories": 12,
+   "with_cvss": 0,
+   "with_db_severity": 0,
+   "with_fixed": 11,
+   "without_alias": 12,
+   "without_cvss": 12,
+   "without_fixed": 1,
+   "without_ranges": 1
+  },
+  "PYSEC": {
+   "advisories": 8030,
+   "with_cvss": 5140,
+   "with_db_severity": 0,
+   "with_fixed": 6898,
+   "without_alias": 299,
+   "without_cvss": 2890,
+   "without_fixed": 1132,
+   "without_ranges": 75
+  }
+ },
+ "coverage": {
+  "by_year": {
+   "2005": 1,
+   "2006": 10,
+   "2007": 4,
+   "2008": 15,
+   "2009": 18,
+   "2010": 33,
+   "2011": 32,
+   "2012": 42,
+   "2013": 46,
+   "2014": 117,
+   "2015": 42,
+   "2016": 41,
+   "2017": 154,
+   "2018": 268,
+   "2019": 364,
+   "2020": 469,
+   "2021": 1415,
+   "2022": 1877,
+   "2023": 848,
+   "2024": 1020,
+   "2025": 1011,
+   "2026": 7341
+  },
+  "packages_with_multiple_advisories": 1581,
+  "top_packages": [
+   {
+    "advisories": 861,
+    "package": "tensorflow"
+   },
+   {
+    "advisories": 848,
+    "package": "tensorflow-gpu"
+   },
+   {
+    "advisories": 847,
+    "package": "tensorflow-cpu"
+   },
+   {
+    "advisories": 356,
+    "package": "django"
+   },
+   {
+    "advisories": 331,
+    "package": "open-webui"
+   },
+   {
+    "advisories": 306,
+    "package": "apache-airflow"
+   },
+   {
+    "advisories": 226,
+    "package": "praisonai"
+   },
+   {
+    "advisories": 218,
+    "package": "pillow"
+   },
+   {
+    "advisories": 205,
+    "package": "plone"
+   },
+   {
+    "advisories": 203,
+    "package": "vllm"
+   }
+  ],
+  "vuln_without_cvss": 3192,
+  "vuln_without_fixed": 1996,
+  "without_cvss_by_year": {
+   "2005": 1,
+   "2006": 10,
+   "2007": 4,
+   "2008": 15,
+   "2009": 18,
+   "2010": 33,
+   "2011": 32,
+   "2012": 42,
+   "2013": 46,
+   "2014": 117,
+   "2015": 42,
+   "2016": 37,
+   "2017": 104,
+   "2018": 119,
+   "2019": 242,
+   "2020": 332,
+   "2021": 891,
+   "2022": 562,
+   "2023": 174,
+   "2024": 89,
+   "2025": 68,
+   "2026": 214
+  }
+ },
+ "duplication": {
+  "advisories_per_cve": {
+   "1": 960,
+   "2": 5396,
+   "3": 240,
+   "4": 453,
+   "5": 14,
+   "6": 6,
+   "7": 1,
+   "9": 7
+  },
+  "cves": 7077,
+  "cves_in_more_than_one_advisory": 6117,
+  "examples": [
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56260"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56261"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56262"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56263"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56264"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56265"
+   },
+   {
+    "advisories": [
+     "GHSA-365w-hqf6-vxfg",
+     "GHSA-8qrg-7j2f-rf2h",
+     "PYSEC-2026-229",
+     "PYSEC-2026-230",
+     "PYSEC-2026-239",
+     "PYSEC-2026-3443",
+     "PYSEC-2026-3449",
+     "PYSEC-2026-596",
+     "PYSEC-2026-798"
+    ],
+    "cve": "CVE-2026-56266"
+   },
+   {
+    "advisories": [
+     "GHSA-mjw2-v2hm-wj34",
+     "PYSEC-2026-2432",
+     "PYSEC-2026-2433",
+     "PYSEC-2026-2434",
+     "PYSEC-2026-2435",
+     "PYSEC-2026-2436",
+     "PYSEC-2026-2437"
+    ],
+    "cve": "CVE-2026-41490"
+   },
+   {
+    "advisories": [
+     "GHSA-wq6x-g685-w5f2",
+     "PYSEC-2020-246",
+     "PYSEC-2026-2880",
+     "PYSEC-2026-2883",
+     "PYSEC-2026-2886",
+     "PYSEC-2026-736"
+    ],
+    "cve": "CVE-2020-28734"
+   },
+   {
+    "advisories": [
+     "GHSA-x7wf-5mjc-6x76",
+     "PYSEC-2020-247",
+     "PYSEC-2026-2881",
+     "PYSEC-2026-2884",
+     "PYSEC-2026-2887",
+     "PYSEC-2026-737"
+    ],
+    "cve": "CVE-2020-28735"
+   }
+  ],
+  "extra_records_beyond_one_per_cve": 7383,
+  "max_advisories_for_one_cve": 9,
+  "mean_advisories_per_duplicated_cve": 2.2069641981363413,
+  "prefix_mixes": {
+   "GHSA + PYSEC": 6096,
+   "PYSEC": 21
+  },
+  "share": 0.864349300551081
+ },
+ "report_sha256": "957fd3844ebce6fceec82d69240f88cc4d22d57423dafc9d4071246c86d6ce08",
+ "source": {
+  "advisories": 27538,
+  "bytes": 39237449,
+  "fetched": "2027-01-01T03:46:15Z",
+  "fetched_basis": "the archive's write time on disk; the archive is not committed, so this is the only record of when it arrived",
+  "files_in_zip": 27538,
+  "sha256": "675a23733846d88896b7d4f816d30ae0f05ec52d25159415a9e1046cb0a79d06",
+  "url": "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip"
+ }
+}

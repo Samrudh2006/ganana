@@ -1,0 +1,3 @@
+data/osv-pypi-all.zip
+data/*.part
+__pycache__/

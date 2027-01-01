@@ -1,0 +1,9 @@
+{
+ "advisories": 27538,
+ "bytes": 39237449,
+ "fetched": "2027-01-01T03:46:15Z",
+ "fetched_basis": "the archive's write time on disk; the archive is not committed, so this is the only record of when it arrived",
+ "files_in_zip": 27538,
+ "sha256": "675a23733846d88896b7d4f816d30ae0f05ec52d25159415a9e1046cb0a79d06",
+ "url": "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip"
+}
