@@ -157,7 +157,7 @@ buildLine();
   }
   function shardOf(name) {
     var c = name.slice(0, 1);
-    return /^[a-z]$/.test(c) ? c : "_";
+    return /^[a-z]$/.test(c) ? c : "other";
   }
   function say(msg, bad) {
     status.textContent = msg;

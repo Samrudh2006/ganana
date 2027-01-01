@@ -119,7 +119,15 @@ so a count in the browser and a count on the command line cannot drift apart.
 
 The page box is checked by `node tools/demo_check.js`, which submits the form the way a
 visitor does and reads the answer: a real package, a typo with its suggestion, an unknown
-name, and an index that cannot be fetched at all.
+name, a name that starts with a digit, and an index that cannot be fetched at all.
+
+Every check above reads the repository, and none of them can see a hosting rule. GitHub
+Pages runs Jekyll, which drops any path beginning with an underscore, so a committed and
+hashed file can answer 404 on the served site. The catch-all shard is therefore named
+`other`, not `_`, and a `.nojekyll` file sits at the root. The only check that can see a
+hosting rule is the one that fetches the deployed URL: `python3 tools/served_check.py`
+requests every path the page uses, including every shard, and names any that is not
+served. It is a post-deploy check, not a CI step, because CI runs before the deploy.
 
 ## Two engines, one answer
 

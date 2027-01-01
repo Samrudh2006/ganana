@@ -84,6 +84,11 @@ every number from it, so no figure is typed into the HTML.
 
 ## Checks
 
+After a deploy, `python3 tools/served_check.py` fetches every path the page uses from the
+live site - including every index shard - because a hosting rule can hide a file the
+repository has. GitHub Pages drops paths beginning with an underscore; the catch-all shard
+is named `other` for that reason and `.nojekyll` sits at the root.
+
 CI runs, on every push: the index matches the feed, the two engines agree, the page's
 **Use now** box answers every case in `tools/demo_check.js`, `FACTS.md` and this README match the
 measurement, every asset in `index.html` is stamped with its own content hash, and the files

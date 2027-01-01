@@ -32,7 +32,7 @@ def norm(name):
 
 def shard_of(name):
     c = name[:1]
-    return c if c.isalpha() and c.isascii() else "_"
+    return c if c.isalpha() and c.isascii() else "other"
 
 
 def dumps(obj):

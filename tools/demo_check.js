@@ -123,6 +123,13 @@ function check(label, ok, detail) { cases.push({ label, ok, detail }); }
   const missing = await submit("this-package-does-not-exist-xyz");
   check("an unknown name answers no record", /no record: this-package-does-not-exist-xyz/.test(missing.out), missing.status);
 
+  // A name whose first character is not a letter lands in the catch-all shard. That shard was
+  // once named "_", which GitHub Pages refuses to serve, and every local check passed while the
+  // live page answered "no record" for these names.
+  const digit = await submit("0requests");
+  check("a name that starts with a digit answers from the catch-all shard",
+    /records across/.test(digit.out) && !/no record/.test(digit.out), digit.status);
+
   const dotted = await submit("Zope.Interface");
   check("a name with dots and capitals is read as its normal form",
     /no record: Zope\.Interface/.test(dotted.out) || /records for zope-interface/.test(dotted.status), dotted.status);
