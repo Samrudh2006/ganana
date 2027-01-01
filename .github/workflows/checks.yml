@@ -26,3 +26,9 @@ jobs:
         run: python3 tools/stamp.py --check
       - name: the served files match the commit build.json names
         run: python3 tools/build_info.py --check
+      # build_info.py --check proves the files on disk match the commit build.json names; it
+      # cannot see the page, so it passes while the page renders "build  generated undefined".
+      # This loads app.js in a stub DOM against the repository's own files and reads what a
+      # person meets: no undefined, NaN or [object Object], and the named sha in the text.
+      - name: the page renders the build it names
+        run: node tools/build_reader_check.js
