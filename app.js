@@ -213,13 +213,13 @@ buildLine();
     var best = [];
     for (var i = 0; i < names.length; i++) {
       var r = ratio(name, names[i]);
-      if (r < 0.6) continue;
+      if (r < 0.7) continue;
       var ids = doc && doc.packages ? doc.packages[names[i]] : null;
       var real = ids && ids.length ? ids.some(function (j) { return !doc.records[j].m; }) : false;
       best.push([r + (real ? 0.25 : 0), names[i]]);
     }
     best.sort(function (a, b) { return b[0] - a[0]; });
-    return best.slice(0, 4).map(function (p) { return p[1]; });
+    return best.slice(0, 3).map(function (p) { return p[1]; });
   }
 
   function table(doc, recs) {
