@@ -1,0 +1,16 @@
+{
+  "files": {
+    "FACTS.md": "e760f4fe6b1603deeb24e25cf27c38c1c07b45aab8e8bc17a8b0847d0bd9af34",
+    "README.md": "386d7d1d44815f84322a3eabee49ca1d093befb474ee0b6df88a61243f788265",
+    "app.js": "c66848d7985fea649dac570cae3b4bfcaacaa5e5b7ec2f9924ac4cea989f323f",
+    "data/source.json": "0be16413d6db82951c97058e4a274482f4fe95a005742291052b153b85d7fbf6",
+    "index.html": "1a2ee45b40f65282bc81b75358a16846332566531aa601ab12788d10284423d4",
+    "results/measurement.json": "3212214dc36535e531046abf1380a12cc9aceb29ddcf629513c674f8aa9c9b47",
+    "style.css": "f9bd4159762ed60935f8ea03dcd3e8f4ef4d603bc4df031c2dffd060e3e5228d"
+  },
+  "generated": "2027-01-01T03:50:22Z",
+  "note": "The files listed here match commit <sha> byte for byte. build.json cannot name the commit that contains it, and the page's build meta tag is filled from this file at load, so those two are the only things outside the named commit.",
+  "sha": "0457285209f2b39003346e8b63f9dc1fe6ac65a1",
+  "short": "0457285",
+  "tree": "cf12dc2a4cce6bb25151007a1b27048e499512eb"
+}
