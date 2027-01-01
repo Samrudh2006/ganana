@@ -108,10 +108,14 @@ function buildLine() {
   fetch("build.json?cb=" + Date.now(), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (b) {
-      var files = (b.files || []).length;
-      el.textContent = "build " + String(b.commit || "").slice(0, 7) + " generated " + b.generated_at +
-        ", " + files + " files hashed";
-      document.querySelector('meta[name="build"]').setAttribute("content", String(b.commit || ""));
+      // The keys here are the ones tools/build_info.py writes: sha, short, generated, and files as
+      // an object keyed by path. Reading commit / generated_at / files.length rendered
+      // "build  generated undefined, undefined files hashed" on the live page until 2027-01-01,
+      // which is worse than no stamp because it looks like one.
+      var files = Object.keys(b.files || {}).length;
+      el.textContent = "build " + String(b.short || (b.sha || "").slice(0, 7)) + " generated " +
+        String(b.generated || "unknown") + ", " + files + " files hashed";
+      document.querySelector('meta[name="build"]').setAttribute("content", String(b.sha || ""));
     })
     .catch(function () { el.textContent = "build line unavailable: build.json did not load"; });
 }
