@@ -24,9 +24,30 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const dirArg = process.argv.slice(2).find((a) => !a.startsWith("--"));
-const ROOT = dirArg ? path.resolve(dirArg) : path.join(__dirname, "..");
-const VERBOSE = process.argv.includes("--verbose");
+// The interface. A reference that only works in the repository that wrote it is a reference
+// nobody can adopt without forking, and two forks of one check is how they come to disagree:
+// ioctrace's console loads six scripts in order and beaconhunter's page and record are both
+// under docs/, and each of those lanes hit the same-directory assumption independently.
+//   --page <path>    the HTML a reader loads (default index.html, relative to the repository)
+//   --record <path>  the build record it should be meeting (default build.json)
+//   --dir <path>     the repository root (default: the one this file lives in)
+// The script order is read from the page's own <script src> tags, in document order, because
+// that is what a browser does - a lane that has to change this file's logic rather than pass it
+// a path is reporting a defect here, not a quirk of its own page.
+const argv = process.argv.slice(2);
+const opts = { dir: null, page: "index.html", record: "build.json", verbose: false };
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === "--page") opts.page = argv[++i];
+  else if (a === "--record") opts.record = argv[++i];
+  else if (a === "--dir") opts.dir = argv[++i];
+  else if (a === "--verbose") opts.verbose = true;
+  else if (!a.startsWith("--")) opts.dir = opts.dir || a;
+}
+const ROOT = opts.dir ? path.resolve(opts.dir) : path.join(__dirname, "..");
+const PAGE = path.resolve(ROOT, opts.page);
+const RECORD = path.resolve(ROOT, opts.record);
+const VERBOSE = opts.verbose;
 const sink = [];
 const listeners = {};
 
@@ -34,12 +55,14 @@ function makeEl(name) {
   const t = { __n: name, textContent: "", innerHTML: "", innerText: "", value: "", children: [] };
   return new Proxy(t, {
     get(o, p) {
-      if (p in o) {
-        if (p === "style") return o.style || (o.style = makeEl(name + ".style"));
-        if (p === "classList") return o.classList || (o.classList = makeEl(name + ".classList"));
-        if (p === "dataset") return o.dataset || (o.dataset = makeEl(name + ".dataset"));
-        return o[p];
-      }
+      // style, classList and dataset are objects even when nothing has touched them yet, so they
+      // are answered before the "already set" branch: a page that calls
+      // document.documentElement.classList.add() on its first line threw
+      // "classList.add is not a function" until this moved up.
+      if (p === "style") return o.style || (o.style = makeEl(name + ".style"));
+      if (p === "classList") return o.classList || (o.classList = makeEl(name + ".classList"));
+      if (p === "dataset") return o.dataset || (o.dataset = makeEl(name + ".dataset"));
+      if (p in o) return o[p];
       if (typeof p === "symbol") return undefined;
       if (p === "toString" || p === Symbol.toPrimitive) return () => "";
       if (p === "querySelectorAll" || p === "getElementsByTagName" || p === "getElementsByClassName") return () => [];
@@ -79,9 +102,13 @@ function localFetch(url) {
   pending++;
   lastFetchAt = Date.now();
   const rel = String(url).split("?")[0].replace(/^\.?\//, "");
-  const full = path.join(ROOT, rel);
   let body = null;
-  try { body = fs.readFileSync(full, "utf8"); } catch (e) { missing.push(rel); }
+  // Relative to the repository first, then to the page that asked: a console under docs/demo/
+  // fetches ../data.json, which is neither the repository root nor a mistake.
+  for (const base of [ROOT, path.dirname(PAGE)]) {
+    try { body = fs.readFileSync(path.join(base, rel), "utf8"); break; } catch (e) { /* try the next */ }
+  }
+  if (body === null) missing.push(rel);
   return new Promise((resolve) => {
     setImmediate(() => {
       pending--;
@@ -98,7 +125,8 @@ function localFetch(url) {
 const sandbox = {
   console: { log() {}, warn() {}, error() {} },
   document, fetch: localFetch,
-  location: { href: "http://localhost/", hostname: "localhost", pathname: "/", search: "" },
+  location: { href: "http://localhost/", hostname: "localhost", pathname: "/", search: "",
+              hash: "", protocol: "http:", origin: "http://localhost" },
   navigator: { userAgent: "build-reader-check" },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -110,19 +138,57 @@ const sandbox = {
   performance: { now: () => Date.now() },
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+// A page may attach its listeners to window rather than to document; beaconhunter's console did,
+// and threw "window.addEventListener is not a function" until these existed here.
+sandbox.addEventListener = (k, fn) => (listeners[k] = listeners[k] || []).push(fn);
+sandbox.removeEventListener = () => {};
+sandbox.dispatchEvent = () => true;
+sandbox.getComputedStyle = () => makeEl("style");
 
-const appPath = path.join(ROOT, "app.js");
-const buildPath = path.join(ROOT, "build.json");
-if (!fs.existsSync(appPath)) { console.error("NOTHING TO CHECK: there is no app.js in this repository"); process.exit(3); }
-if (!fs.existsSync(buildPath)) { console.error("NOTHING TO CHECK: there is no build.json, so the page cannot be meeting a build record"); process.exit(3); }
-const build = JSON.parse(fs.readFileSync(buildPath, "utf8"));
+function scriptsFor(page) {
+  let html;
+  try { html = fs.readFileSync(page, "utf8"); } catch (e) { return null; }
+  const out = [];
+  const re = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const src = m[1];
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) continue;  // not this repository
+    out.push(path.resolve(path.dirname(page), src.split("?")[0]));
+  }
+  return out;
+}
+
+if (!fs.existsSync(PAGE)) {
+  console.error("NOTHING TO CHECK: there is no page at " + PAGE + " (--page names the HTML a reader loads)");
+  process.exit(3);
+}
+if (!fs.existsSync(RECORD)) {
+  console.error("NOTHING TO CHECK: there is no build record at " + RECORD + " (--record names it), so the page cannot be meeting one");
+  process.exit(3);
+}
+let scripts = scriptsFor(PAGE);
+if (scripts === null || !scripts.length) {
+  const fallback = path.join(path.dirname(PAGE), "app.js");
+  scripts = fs.existsSync(fallback) ? [fallback] : [];
+}
+if (!scripts.length) {
+  console.error("NOTHING TO CHECK: " + PAGE + " loads no script of this repository, so there is nothing to render");
+  process.exit(3);
+}
+const build = JSON.parse(fs.readFileSync(RECORD, "utf8"));
 const sha = String(build.sha || build.commit || "");
 const short = String(build.short || sha.slice(0, 7));
 
 let thrown = null;
-try {
-  vm.runInNewContext(fs.readFileSync(appPath, "utf8"), sandbox, { filename: "app.js", timeout: 20000 });
-} catch (e) { thrown = e; }
+for (const file of scripts) {
+  // A browser runs the next script after one throws, so this does too: the rendered text then
+  // shows what a reader would actually get, which is the point of reading it.
+  try {
+    vm.runInNewContext(fs.readFileSync(file, "utf8"), sandbox,
+                       { filename: path.relative(ROOT, file) || file, timeout: 20000 });
+  } catch (e) { thrown = thrown || e; }
+}
 ["DOMContentLoaded", "load"].forEach((k) => (listeners[k] || []).forEach((fn) => { try { fn({}); } catch (e) { thrown = thrown || e; } }));
 
 const started = Date.now();
@@ -132,10 +198,25 @@ const started = Date.now();
   setTimeout(judge, 250);
 })();
 
+function staticText(page) {
+  // The words the HTML itself carries. Some pages bake the build stamp into the markup instead of
+  // rendering it from the record - beaconhunter's does - and a check that only read what the
+  // scripts wrote would report "the page never shows it" about a page that shows it plainly.
+  let html;
+  try { html = fs.readFileSync(page, "utf8"); } catch (e) { return ""; }
+  return html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&middot;/g, "\u00b7").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ").trim();
+}
+
 function judge() {
-  const text = sink.join(" \u00b7 ");
+  const text = sink.join(" \u00b7 ") + " \u00b7 " + staticText(PAGE);
   const problems = [];
-  if (thrown) problems.push("app.js threw: " + String(thrown.message || thrown));
+  if (thrown) problems.push("a page script threw: " + String(thrown.message || thrown));
   ["undefined", "NaN", "[object Object]"].forEach((tok) => {
     const lit = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp("(^|[^A-Za-z0-9])" + lit + "($|[^A-Za-z0-9])").test(text)) {
@@ -144,7 +225,7 @@ function judge() {
     }
   });
   if (short && !text.includes(short) && !text.toUpperCase().includes(short.toUpperCase())) {
-    problems.push("build.json names commit " + short + " and the page never shows it");
+    problems.push("the record names commit " + short + " and the page never shows it");
   }
   if (VERBOSE) console.log("rendered: " + text.slice(0, 2000));
   if (problems.length) {
