@@ -139,6 +139,7 @@ buildLine();
   var out = document.getElementById("ask-out");
   var buildPromise = null;
   var cache = {};
+  var answeredFor = null;   // the normalised name the card on screen describes
 
   function buildVersion() {
     // The index changes only when the feed does, which is when a new build ships. Naming the
@@ -278,6 +279,7 @@ buildLine();
 
   function ask(asked) {
     var name = normalise(asked);
+    answeredFor = name;
     if (!name) {
       say("type a package name first", true);
       input.focus();
@@ -304,6 +306,18 @@ buildLine();
     e.preventDefault();
     ask(input.value);
   });
+  // A field and an answer that disagree is worse than no answer: the reader cannot tell which
+  // one the number belongs to. Autofill, a paste or a keystroke can all change the field without
+  // going through Check, so any edit that leaves the answered name behind clears the card.
+  function edited() {
+    if (!answeredFor) return;
+    if (normalise(input.value) === answeredFor) return;
+    answeredFor = null;
+    out.innerHTML = "";
+    say("nothing checked yet");
+  }
+  input.addEventListener("input", edited);
+  input.addEventListener("change", edited);
   out.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("button[data-name]") : null;
     if (!b) return;

@@ -127,6 +127,37 @@ function check(label, ok, detail) { cases.push({ label, ok, detail }); }
   check("a name with dots and capitals is read as its normal form",
     /no record: Zope\.Interface/.test(dotted.out) || /records for zope-interface/.test(dotted.status), dotted.status);
 
+  // The field and the answer must never disagree: an edit that leaves the answered name behind
+  // clears the card, and tapping a suggestion re-runs the check instead of filling and waiting.
+  {
+    const env = run({});
+    const input = env.ids.get("pkg");
+    const form = env.ids.get("ask-form");
+    input.value = "requests";
+    env.listeners["ask-form"].submit[0]({ preventDefault() {} });
+    await env.wait();
+    const hadAnswer = /records across/.test(env.ids.get("ask-out").innerHTML);
+    input.value = "django";
+    (env.listeners["pkg"].input || []).forEach((fn) => fn({}));
+    check("editing the field clears the answer it no longer belongs to",
+      hadAnswer && env.ids.get("ask-out").innerHTML === "" && /nothing checked yet/.test(env.ids.get("ask-status").textContent),
+      env.ids.get("ask-status").textContent);
+  }
+  {
+    const env = run({});
+    const input = env.ids.get("pkg");
+    input.value = "reqeusts";
+    env.listeners["ask-form"].submit[0]({ preventDefault() {} });
+    await env.wait();
+    const sugg = (env.ids.get("ask-out").innerHTML.match(/data-name="([^"]+)"/) || [])[1];
+    env.ids.get("ask-out").__click = true;
+    (env.listeners["ask-out"].click || []).forEach((fn) => fn({ target: { closest: () => ({ getAttribute: () => sugg }) } }));
+    await env.wait();
+    check("tapping a suggestion answers for it rather than leaving the old card",
+      /records across/.test(env.ids.get("ask-out").innerHTML) && /records for requests/.test(env.ids.get("ask-status").textContent),
+      env.ids.get("ask-status").textContent);
+  }
+
   const offline = await submit("requests", { failIndex: true });
   check("a blocked index says so instead of hanging",
     /the index did not load/.test(offline.out) && /ask\.py/.test(offline.out) && /did not load/.test(offline.status),
