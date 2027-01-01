@@ -17,6 +17,7 @@ exceptions, and the file says so.
 """
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -33,6 +34,9 @@ SERVED = [
     "index.html", "style.css", "app.js",
     "results/measurement.json", "data/source.json",
     "FACTS.md", "README.md",
+    # The demo's index: every shard is a file a visitor's browser downloads, so every one of
+    # them is checked against the commit this record names, not just the manifest.
+    "data/index/*.json",
 ]
 
 
@@ -50,10 +54,11 @@ def sha256_file(path):
 
 def build():
     files = {}
-    for path in SERVED:
-        full = os.path.join(ROOT, path)
-        if os.path.exists(full):
-            files[path] = sha256_file(full)
+    for pattern in SERVED:
+        matches = sorted(glob.glob(os.path.join(ROOT, pattern))) if "*" in pattern else [os.path.join(ROOT, pattern)]
+        for full in matches:
+            if os.path.isfile(full):
+                files[os.path.relpath(full, ROOT)] = sha256_file(full)
     doc = {
         "sha": git("rev-parse", "HEAD"),
         "short": git("rev-parse", "--short", "HEAD"),

@@ -18,6 +18,14 @@ jobs:
           node-version: "20"
       - name: the derived data matches the pinned archive
         run: python3 tools/verify.py
+      - name: the index the page reads matches the feed
+        run: python3 tools/index_feed.py --check
+      - name: the Use now box answers every case
+        run: node tools/demo_check.js
+      - name: ask.py answers for a real package
+        run: |
+          python3 tools/ask.py requests --format markdown --out /tmp/requests.md
+          grep -q "records across" /tmp/requests.md
       - name: the two engines agree
         run: python3 tools/engine_check.py
       - name: FACTS.md and README.md match the measurement

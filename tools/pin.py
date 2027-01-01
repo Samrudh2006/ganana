@@ -54,10 +54,15 @@ def main():
             return 1
     else:
         meta = {"url": URL, "sha256": sha, "bytes": os.path.getsize(ZIP)}
-    if stamp:
+    # The moment the archive arrived belongs to the archive, not to this run. When the pin already
+    # names this exact sha256 it is the same archive, so the recorded moment stays: re-running the
+    # documented commands must not rewrite tracked files, or a stranger's first `git status` reads
+    # as "the numbers moved" when only a timestamp did.
+    same_archive = meta.get("sha256") == sha and meta.get("fetched")
+    if stamp and not same_archive:
         meta["fetched"] = stamp
         meta.pop("fetched_basis", None)
-    if not meta.get("fetched"):
+    elif not meta.get("fetched"):
         meta["fetched"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(ZIP)))
         meta["fetched_basis"] = ("the archive's write time on disk; the archive is not committed, so this is "
                                  "the only record of when it arrived")

@@ -6,13 +6,48 @@ import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "FACTS.md")
 README = os.path.join(ROOT, "README.md")
+MANIFEST = os.path.join(ROOT, "data", "index", "manifest.json")
+
+
+def index_facts():
+    """The query interface's own numbers, so the index on the page is held to the same standard
+    as the measurement: counted from the file that ships, not typed into prose."""
+    if not os.path.exists(MANIFEST):
+        return None
+    m = json.load(open(MANIFEST))
+    shards = m["shards"]
+    return {
+        "records": m["counts"]["records"],
+        "packages": m["counts"]["packages"],
+        "shards": m["counts"]["shards"],
+        "largest": max(v["bytes"] for v in shards.values()),
+        "largest_name": max(shards, key=lambda k: shards[k]["bytes"]),
+        "names_bytes": m["names_bytes"],
+        "total_bytes": sum(v["bytes"] for v in shards.values()) + m["names_bytes"],
+    }
 
 
 def pct(a, b):
     return "%.6f" % (a / b) if b else "0.000000"
 
 
+def ask_count(package):
+    """What ask.py would answer, counted the same way it counts, so FACTS cannot claim a number
+    the command does not produce."""
+    import subprocess
+    try:
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "ask.py"), package, "--format", "json"],
+                             capture_output=True, text=True, timeout=120)
+        return len(json.loads(out.stdout)["records"])
+    except Exception:
+        return 0
+
+
+ASK_COUNTS = {}
+
+
 def build():
+    ASK_COUNTS["requests"] = ask_count("requests")
     m = json.load(open(os.path.join(ROOT, "results", "measurement.json")))
     c, d, cov, cl, src = m["catalog"], m["duplication"], m["coverage"], m["classes"], m["source"]
     rows = [
@@ -91,6 +126,25 @@ def build():
     for p in cov["top_packages"]:
         out.append("| %s | %d |" % (p["package"], p["advisories"]))
     out.append("")
+    idx = index_facts()
+    if idx:
+        out.append("## The query interface\n")
+        out.append("The page's **Use now** box and `tools/ask.py` read the same index, built from the same")
+        out.append("pinned archive. `tools/index_feed.py --check` fails when the index and the feed disagree,")
+        out.append("so a count in the browser and a count on the command line cannot drift apart.\n")
+        out.append("| figure | value | reproduce |")
+        out.append("| --- | --- | --- |")
+        out.append("| records in the index | %d | `python3 tools/index_feed.py --check` |" % idx["records"])
+        out.append("| packages in the index | %d | `python3 tools/index_feed.py --check` |" % idx["packages"])
+        out.append("| shards (first letter of the normalised name) | %d | `python3 tools/index_feed.py --check` |" % idx["shards"])
+        out.append("| largest shard, downloaded on a miss | %d bytes (%s) | `python3 tools/index_feed.py --check` |" % (idx["largest"], idx["largest_name"]))
+        out.append("| names list, downloaded only when suggesting | %d bytes | `python3 tools/index_feed.py --check` |" % idx["names_bytes"])
+        out.append("| whole index on disk | %d bytes | `du -sb data/index` |" % idx["total_bytes"])
+        out.append("| records for `requests` | %d | `python3 tools/ask.py requests` |" % ASK_COUNTS.get("requests", 0))
+        out.append("")
+        out.append("The page box is checked by `node tools/demo_check.js`, which submits the form the way a")
+        out.append("visitor does and reads the answer: a real package, a typo with its suggestion, an unknown")
+        out.append("name, and an index that cannot be fetched at all.\n")
     out.append("## Two engines, one answer\n")
     out.append("`tools/measure.py` computes every figure above in Python from `data/advisories.json`.")
     out.append("`src/engine.js` recomputes the same fields in JavaScript from the same file.")
@@ -112,6 +166,20 @@ def readme():
     o.append("")
     o.append("Live: https://samrudh2006.github.io/ganana/ · every figure with its reproducing command:")
     o.append("[FACTS.md](FACTS.md)")
+    o.append("")
+    o.append("## Use it")
+    o.append("")
+    o.append("Two ways in, both reading the same pinned archive. Neither needs an account, a key or an install.")
+    o.append("")
+    o.append("- **In a browser:** https://samrudh2006.github.io/ganana/ has a **Use now** box. Type a package")
+    o.append("  name and it answers from one shard of the index, a static file on the same site, then says")
+    o.append("  plainly what it cannot tell you. It works on a phone.")
+    o.append("- **From a clone:** `python3 tools/ask.py requests`, or")
+    o.append("  `python3 tools/ask.py requests --format markdown --out report.md` for a table you can paste")
+    o.append("  into a report. Exit 0 when the archive holds records, 1 when it holds none.")
+    o.append("")
+    o.append("Requirements: Python 3.9+ for the tools, Node 18+ for the second engine and the two page")
+    o.append("checks, and one network fetch of a 39 MB archive the first time you pin it.")
     o.append("")
     o.append("## What it measures")
     o.append("")
@@ -158,6 +226,8 @@ def readme():
     o.append("```")
     o.append("python3 tools/pin.py       # fetch if absent, verify the sha256 pin, extract data/advisories.json")
     o.append("python3 tools/measure.py   # write results/measurement.json")
+    o.append("python3 tools/index_feed.py # build the sharded index the page and ask.py both read")
+    o.append("python3 tools/ask.py requests  # ask it about a package")
     o.append("python3 tools/facts.py     # rewrite FACTS.md and this README from the measurement")
     o.append("python3 tools/engine_check.py  # the JavaScript engine must agree, field by field")
     o.append("```")
@@ -183,7 +253,8 @@ def readme():
     o.append("")
     o.append("## Checks")
     o.append("")
-    o.append("CI runs, on every push: the two engines agree, `FACTS.md` and this README match the")
+    o.append("CI runs, on every push: the index matches the feed, the two engines agree, the page's")
+    o.append("**Use now** box answers every case in `tools/demo_check.js`, `FACTS.md` and this README match the")
     o.append("measurement, every asset in `index.html` is stamped with its own content hash, and the files")
     o.append("listed in `build.json` match the commit it names.")
     o.append("")

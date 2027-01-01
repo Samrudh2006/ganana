@@ -101,6 +101,26 @@ count says how many records name the same CVE, not how any particular tool repor
 | plone | 205 |
 | vllm | 203 |
 
+## The query interface
+
+The page's **Use now** box and `tools/ask.py` read the same index, built from the same
+pinned archive. `tools/index_feed.py --check` fails when the index and the feed disagree,
+so a count in the browser and a count on the command line cannot drift apart.
+
+| figure | value | reproduce |
+| --- | --- | --- |
+| records in the index | 27538 | `python3 tools/index_feed.py --check` |
+| packages in the index | 14388 | `python3 tools/index_feed.py --check` |
+| shards (first letter of the normalised name) | 27 | `python3 tools/index_feed.py --check` |
+| largest shard, downloaded on a miss | 659758 bytes (p) | `python3 tools/index_feed.py --check` |
+| names list, downloaded only when suggesting | 224335 bytes | `python3 tools/index_feed.py --check` |
+| whole index on disk | 4343310 bytes | `du -sb data/index` |
+| records for `requests` | 16 | `python3 tools/ask.py requests` |
+
+The page box is checked by `node tools/demo_check.js`, which submits the form the way a
+visitor does and reads the answer: a real package, a typo with its suggestion, an unknown
+name, and an index that cannot be fetched at all.
+
 ## Two engines, one answer
 
 `tools/measure.py` computes every figure above in Python from `data/advisories.json`.

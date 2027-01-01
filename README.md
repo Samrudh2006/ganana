@@ -6,6 +6,20 @@ when one vulnerability arrives as several records.
 Live: https://samrudh2006.github.io/ganana/ · every figure with its reproducing command:
 [FACTS.md](FACTS.md)
 
+## Use it
+
+Two ways in, both reading the same pinned archive. Neither needs an account, a key or an install.
+
+- **In a browser:** https://samrudh2006.github.io/ganana/ has a **Use now** box. Type a package
+  name and it answers from one shard of the index, a static file on the same site, then says
+  plainly what it cannot tell you. It works on a phone.
+- **From a clone:** `python3 tools/ask.py requests`, or
+  `python3 tools/ask.py requests --format markdown --out report.md` for a table you can paste
+  into a report. Exit 0 when the archive holds records, 1 when it holds none.
+
+Requirements: Python 3.9+ for the tools, Node 18+ for the second engine and the two page
+checks, and one network fetch of a 39 MB archive the first time you pin it.
+
 ## What it measures
 
 The tool pins one OSV PyPI archive by sha256 (`675a23733846d88896b7d4f816d30ae0f05ec52d25159415a9e1046cb0a79d06`, 39237449 bytes, 27538 files) and counts
@@ -43,6 +57,8 @@ The distribution is on the page, not just the average, because the average hides
 ```
 python3 tools/pin.py       # fetch if absent, verify the sha256 pin, extract data/advisories.json
 python3 tools/measure.py   # write results/measurement.json
+python3 tools/index_feed.py # build the sharded index the page and ask.py both read
+python3 tools/ask.py requests  # ask it about a package
 python3 tools/facts.py     # rewrite FACTS.md and this README from the measurement
 python3 tools/engine_check.py  # the JavaScript engine must agree, field by field
 ```
@@ -68,6 +84,7 @@ every number from it, so no figure is typed into the HTML.
 
 ## Checks
 
-CI runs, on every push: the two engines agree, `FACTS.md` and this README match the
+CI runs, on every push: the index matches the feed, the two engines agree, the page's
+**Use now** box answers every case in `tools/demo_check.js`, `FACTS.md` and this README match the
 measurement, every asset in `index.html` is stamped with its own content hash, and the files
 listed in `build.json` match the commit it names.

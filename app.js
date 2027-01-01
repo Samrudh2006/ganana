@@ -126,3 +126,188 @@ fetch("results/measurement.json?cb=" + Date.now(), { cache: "no-store" })
   .catch(function (e) { document.querySelector("main").insertAdjacentHTML("afterbegin",
     '<p class="note">measurement.json did not load (' + esc(e.message) + '), so no figure on this page is trustworthy.</p>'); });
 buildLine();
+
+/* ---- Use now: the package check ------------------------------------------------
+ * Reads one shard of data/index/<c>.json, built from the same pinned archive the rest
+ * of the page measures. No server, no account, no key: a static file on this site. */
+(function () {
+  var form = document.getElementById("ask-form");
+  if (!form) return;
+  var input = document.getElementById("pkg");
+  var button = document.getElementById("ask-go");
+  var status = document.getElementById("ask-status");
+  var out = document.getElementById("ask-out");
+  var buildPromise = null;
+  var cache = {};
+
+  function buildVersion() {
+    // The index changes only when the feed does, which is when a new build ships. Naming the
+    // build in the URL keeps a returning visitor's cached shard and this page in step.
+    if (!buildPromise) {
+      buildPromise = fetch("build.json?cb=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; });
+    }
+    return buildPromise.then(function (b) { return String(b.short || "").slice(0, 7); });
+  }
+
+  function normalise(name) {
+    return String(name || "").trim().toLowerCase().replace(/[-_.]+/g, "-");
+  }
+  function shardOf(name) {
+    var c = name.slice(0, 1);
+    return /^[a-z]$/.test(c) ? c : "_";
+  }
+  function say(msg, bad) {
+    status.textContent = msg;
+    status.className = "ask-status" + (bad ? " bad" : "");
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+    });
+  }
+
+  function getShard(shard) {
+    if (cache[shard]) return Promise.resolve(cache[shard]);
+    return buildVersion().then(function (v) {
+      var url = "data/index/" + shard + ".json" + (v ? "?v=" + v : "");
+      return fetch(url, { cache: "no-store" }).then(function (r) {
+        if (r.status === 404) return null;           // that letter has no packages at all
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    }).then(function (doc) { cache[shard] = doc; return doc; });
+  }
+
+  function getNames() {
+    if (cache.__names) return Promise.resolve(cache.__names);
+    return buildVersion().then(function (v) {
+      return fetch("data/index/names.json" + (v ? "?v=" + v : ""), { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (n) { cache.__names = n; return n; });
+    });
+  }
+
+  function ratio(a, b) {
+    // Cheap edit-distance ratio, enough to rank "did you mean" without a library.
+    if (a === b) return 1;
+    var la = a.length, lb = b.length;
+    if (!la || !lb) return 0;
+    var prev = [], i, j;
+    for (j = 0; j <= lb; j++) prev[j] = j;
+    for (i = 1; i <= la; i++) {
+      var cur = [i];
+      for (j = 1; j <= lb; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return 1 - prev[lb] / Math.max(la, lb);
+  }
+
+  function suggest(name, names, doc) {
+    // A typo's nearest neighbours in this archive are often the typosquats filed against it,
+    // which is the wrong thing to hand someone who mistyped a real package. Names the feed
+    // files as something other than a malicious package rank first.
+    var best = [];
+    for (var i = 0; i < names.length; i++) {
+      var r = ratio(name, names[i]);
+      if (r < 0.6) continue;
+      var ids = doc && doc.packages ? doc.packages[names[i]] : null;
+      var real = ids && ids.length ? ids.some(function (j) { return !doc.records[j].m; }) : false;
+      best.push([r + (real ? 0.25 : 0), names[i]]);
+    }
+    best.sort(function (a, b) { return b[0] - a[0]; });
+    return best.slice(0, 4).map(function (p) { return p[1]; });
+  }
+
+  function table(doc, recs) {
+    var rows = recs.map(function (r) {
+      var fixed = (r.v || []).length ? r.v.join(", ") : '<span class="mal">no fixed version named</span>';
+      var cves = (r.c || []).length ? r.c.join(", ") : "no CVE alias";
+      var tag = r.m ? ' <span class="mal">malicious package</span>' : (r.s ? "" : " no CVSS in feed");
+      return "<tr><td class=\"mono\">" + esc(r.i) + "</td><td class=\"mono\">" + esc(cves) + "</td>" +
+        '<td class="mono">' + esc(r.p) + "</td><td>" + fixed + "</td>" +
+        '<td class="sum">' + esc(r.t) + tag + "</td></tr>";
+    }).join("");
+    return '<div class="tablewrap"><table><thead><tr><th>advisory</th><th>CVE</th><th>published</th>' +
+      "<th>fixed version</th><th>summary</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+
+  function render(doc, name, asked) {
+    var ids = doc && doc.packages ? doc.packages[name] : null;
+    if (!ids || !ids.length) {
+      getNames().then(function (names) {
+        var near = suggest(name, names, doc);
+        var html = '<div class="ask-card none"><h3>no record: ' + esc(asked) + '</h3>' +
+          '<p class="ask-facts">The pinned archive carries no advisory naming <b>' + esc(name) + "</b>.</p>" +
+          "<p>That is not a statement that the package is safe. The archive only holds packages some advisory " +
+          "names, so a package with no record is one nobody in this feed has filed against, or a name that is " +
+          "not on PyPI at all, and it cannot tell those apart.</p>";
+        if (near.length) {
+          html += '<p class="ask-suggest">Did you mean: ' + near.map(function (n) {
+            return '<button type="button" data-name="' + esc(n) + '">' + esc(n) + "</button>";
+          }).join(" ") + "</p>";
+        }
+        html += "</div>";
+        out.innerHTML = html;
+        say("no record for " + name);
+      }).catch(function () {
+        out.innerHTML = '<div class="ask-card none"><h3>no record: ' + esc(asked) + "</h3><p>The pinned " +
+          "archive carries no advisory naming <b>" + esc(name) + "</b>. That is not a statement that it is safe.</p></div>";
+        say("no record for " + name);
+      });
+      return;
+    }
+    var recs = ids.map(function (i) { return doc.records[i]; })
+      .sort(function (a, b) { return a.p < b.p ? 1 : a.p > b.p ? -1 : (a.i < b.i ? 1 : -1); });
+    var cves = {};
+    recs.forEach(function (r) { (r.c || []).forEach(function (c) { cves[c] = 1; }); });
+    var nofix = recs.filter(function (r) { return !(r.v || []).length; }).length;
+    var mal = recs.filter(function (r) { return r.m; }).length;
+    var src = doc.source || {};
+    out.innerHTML = '<div class="ask-card"><h3>' + esc(asked) + "</h3>" +
+      '<p class="ask-facts"><b>' + recs.length + "</b> records across <b>" + Object.keys(cves).length +
+      "</b> CVEs · <b>" + nofix + "</b> name no fixed version" +
+      (mal ? " · <b>" + mal + "</b> malicious-package records" : "") + "</p>" +
+      '<p class="ask-facts">source: OSV PyPI export, archive sha256 <b>' + esc(String(src.sha256 || "").slice(0, 16)) +
+      "…</b>, " + (src.fetched || "fetch time not recorded") + "</p></div>" + table(doc, recs);
+    say(recs.length + " records for " + name);
+  }
+
+  function ask(asked) {
+    var name = normalise(asked);
+    if (!name) {
+      say("type a package name first", true);
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    say("reading the index for " + name + "…");
+    out.innerHTML = "";
+    getShard(shardOf(name)).then(function (doc) {
+      render(doc, name, asked);
+    }).catch(function (err) {
+      say("the index did not load (" + err.message + ")", true);
+      out.innerHTML = '<div class="ask-card none"><h3>the index did not load</h3>' +
+        "<p>This check reads one static file from this site, so a blocked connection, an offline device or a " +
+        "proxy in the way is the usual cause. Nothing was sent anywhere: there is no server behind this box.</p>" +
+        "<p>Try again, or use the command line, which reads the same index: " +
+        "<code>python3 tools/ask.py " + esc(name) + "</code></p></div>";
+    }).then(function () {
+      button.disabled = false;
+    });
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    ask(input.value);
+  });
+  out.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-name]") : null;
+    if (!b) return;
+    input.value = b.getAttribute("data-name");
+    ask(input.value);
+  });
+})();
