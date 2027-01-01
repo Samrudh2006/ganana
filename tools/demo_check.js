@@ -120,6 +120,12 @@ function check(label, ok, detail) { cases.push({ label, ok, detail }); }
     /no record: reqeusts/.test(typo.out) && /not a statement that the package is safe/.test(typo.out), typo.status);
   check("a typo suggests the real name", /data-name="requests"/.test(typo.out), "");
 
+  // A real package nobody has filed against must not be handed unrelated names as if the
+  // query were a typo: `six` is absent from this archive, which is an answer, not a mistake.
+  const absent = await submit("six");
+  check("a real package with no records gets no did-you-mean",
+    /no record: six/.test(absent.out) && !/data-name=/.test(absent.out), absent.status);
+
   const missing = await submit("this-package-does-not-exist-xyz");
   check("an unknown name answers no record", /no record: this-package-does-not-exist-xyz/.test(missing.out), missing.status);
 

@@ -191,20 +191,25 @@ buildLine();
   }
 
   function ratio(a, b) {
-    // Cheap edit-distance ratio, enough to rank "did you mean" without a library.
+    // Damerau-Levenshtein, because the commonest typo is two letters swapped: without the
+    // transposition rule "reqeusts" looks closer to "reqeosts" than to "requests", which is
+    // the one suggestion a reader would find absurd.
     if (a === b) return 1;
     var la = a.length, lb = b.length;
     if (!la || !lb) return 0;
-    var prev = [], i, j;
-    for (j = 0; j <= lb; j++) prev[j] = j;
+    var d = [], i, j;
+    for (i = 0; i <= la; i++) { d[i] = [i]; }
+    for (j = 0; j <= lb; j++) { d[0][j] = j; }
     for (i = 1; i <= la; i++) {
-      var cur = [i];
       for (j = 1; j <= lb; j++) {
-        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        var cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        }
       }
-      prev = cur;
     }
-    return 1 - prev[lb] / Math.max(la, lb);
+    return 1 - d[la][lb] / Math.max(la, lb);
   }
 
   function suggest(name, names, doc) {
@@ -214,7 +219,7 @@ buildLine();
     var best = [];
     for (var i = 0; i < names.length; i++) {
       var r = ratio(name, names[i]);
-      if (r < 0.7) continue;
+      if (r < 0.8) continue;   // only a plausible misspelling earns a suggestion
       var ids = doc && doc.packages ? doc.packages[names[i]] : null;
       var real = ids && ids.length ? ids.some(function (j) { return !doc.records[j].m; }) : false;
       best.push([r + (real ? 0.25 : 0), names[i]]);

@@ -68,7 +68,10 @@ def suggestions(name):
         return []
     names = json.load(open(path, encoding="utf-8"))
     scored = []
-    for cand in difflib.get_close_matches(name, names, n=12, cutoff=0.6):
+    # A name that is simply absent from the feed - `six` is a real package nobody has filed
+    # against - must not be handed three unrelated names as if it were a typo. The floor is
+    # high enough that only a plausible misspelling gets a suggestion.
+    for cand in difflib.get_close_matches(name, names, n=12, cutoff=0.8):
         ratio = difflib.SequenceMatcher(None, name, cand).ratio()
         scored.append((ratio + (0.25 if real_package(cand) else 0.0), ratio, cand))
     scored.sort(reverse=True)
