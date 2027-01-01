@@ -232,8 +232,18 @@ function staticText(page) {
     .replace(/\s+/g, " ").trim();
 }
 
+function visible(str) {
+  // What a reader meets, not what the DOM string says: a build line is often written as
+  // "build <code>abc1234</code> generated ...", and matching the raw innerHTML would miss a line
+  // that renders perfectly. Tags are markup, so they come out before anything is matched.
+  return String(str)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&middot;/g, "\u00b7").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+}
+
 function judge() {
-  const text = sink.join(" \u00b7 ") + " \u00b7 " + staticText(PAGE);
+  const text = visible(sink.join(" \u00b7 ")) + " \u00b7 " + staticText(PAGE);
   const problems = [];
   if (thrown) problems.push("a page script threw: " + String(thrown.message || thrown));
   ["undefined", "NaN", "[object Object]"].forEach((tok) => {
